@@ -2,7 +2,7 @@ import type { Middleware, UnknownAction } from '@reduxjs/toolkit'
 
 import type { DeliveredQuery, QueryChanges } from '../../src/internal/hydration'
 
-import { combineReducers, isAction } from '@reduxjs/toolkit'
+import { combineReducers, configureStore, isAction } from '@reduxjs/toolkit'
 import { createApi, fakeBaseQuery, setupListeners } from '@reduxjs/toolkit/query'
 import { describe, expect, test } from 'vitest'
 
@@ -64,7 +64,7 @@ async function serverChanges(...ids: string[]) {
   await Promise.all(ids.map((id) => server.dispatch(projectsApi.endpoints.getSummary.initiate(id))))
   server.dispatch({ type: 'visit' })
 
-  return { changes: stateChanges(before, server.getState()), state: server.getState() }
+  return { changes: stateChanges(before, server), state: server.getState() }
 }
 
 // Whole slices follow the same rules whether or not an RTK Query API slice sits beside them.
@@ -75,9 +75,11 @@ describe.each([
   const reduce = createReducer(apiSlice)
 
   test('assigning an initial value conveys no slice ownership at commit', () => {
-    const initial = reduce(undefined, { type: 'init' })
-    const edited = reduce(initial, { type: 'edit' })
-    expect(stateChanges(initial, reduce(edited, { type: 'undo' }))).toEqual({ slices: {} })
+    const store = configureStore({ reducer: reduce })
+    const initial = store.getState()
+    store.dispatch({ type: 'edit' })
+    store.dispatch({ type: 'undo' })
+    expect(stateChanges(initial, store)).toEqual({ slices: {} })
   })
 
   test('replays serialized delivery actions from a saved Redux state', () => {
@@ -225,7 +227,7 @@ test.each(['navigation', 'refresh'])(
   },
 )
 
-test('replaying the logged actions, including the upserts each delivery dispatched, reproduces the browser state', async () => {
+test('replaying the logged actions, including the hydrated entries, reproduces the browser state', async () => {
   const logged: UnknownAction[] = []
   const log: Middleware = () => (next) => (action) => {
     if (isAction(action)) logged.push(action)
@@ -242,7 +244,9 @@ test('replaying the logged actions, including the upserts each delivery dispatch
   const recorded: UnknownAction[] = JSON.parse(JSON.stringify(logged))
   const replayed = recorded.reduce((state, action) => reduce(state, action), reduce(undefined, { type: 'init' }))
 
-  expect(logged.filter(projectsApi.util.upsertQueryEntries.match)).toHaveLength(2)
+  expect(replayed).toMatchObject({
+    projectsApi: { queries: { 'getSummary("missing")': { status: 'rejected', error: { status: 404 } } } },
+  })
   expect(replayed).toEqual(browser.getState())
 })
 
@@ -251,7 +255,7 @@ describe('a component response', () => {
   function summaryQueries(openTasks: Record<string, number>): QueryChanges {
     const entries = Object.entries(openTasks).map(([id, count]) => [
       `getSummary("${id}")`,
-      { status: 'fulfilled', endpointName: 'getSummary', arg: id, data: { id, openTasks: count } } as const,
+      { status: 'fulfilled', endpointName: 'getSummary', originalArgs: id, data: { id, openTasks: count } } as const,
     ])
     return { projectsApi: Object.fromEntries(entries) }
   }
@@ -261,9 +265,8 @@ describe('a component response', () => {
     const entry: DeliveredQuery = {
       status: 'rejected',
       endpointName: 'getSummary',
-      arg: id,
+      originalArgs: id,
       error: { status },
-      requestId: id,
       startedTimeStamp: 0,
     }
     return { projectsApi: { [`getSummary("${id}")`]: entry } }

@@ -720,7 +720,9 @@ function openTasks(id: string, count: number): StateChanges {
   const key = `getOpenTasks(${JSON.stringify(id)})`
   return {
     slices: {},
-    queries: { projectsApi: { [key]: { status: 'fulfilled', endpointName: 'getOpenTasks', arg: id, data: count } } },
+    queries: {
+      projectsApi: { [key]: { status: 'fulfilled', endpointName: 'getOpenTasks', originalArgs: id, data: count } },
+    },
   }
 }
 

@@ -162,7 +162,7 @@ test('a hydrating route keeps its server data while RTK Query changes only its o
 
     // The browser store starts with its own API slice and receives the cache entries one at a time.
     const store = createQueryStore(summaryRoute)
-    deliverChanges(store, startDelivery(summaryRoute, stateChanges(beforeLoaders, snapshot)))
+    deliverChanges(store, startDelivery(summaryRoute, stateChanges(beforeLoaders, server)))
 
     const source = createRouteSelection({
       file: 'summary.tsx',

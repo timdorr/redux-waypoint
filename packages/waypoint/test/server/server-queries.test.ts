@@ -387,7 +387,7 @@ describe('a delivered entry in a browser store, which has no implementation', ()
     await Promise.all(ids.map((id) => server.dispatch(booksApi.endpoints.getBook.initiate(id))))
 
     const browser = createStore(page)
-    deliverChanges(browser, startDelivery(page, stateChanges(before, server.getState())))
+    deliverChanges(browser, startDelivery(page, stateChanges(before, server)))
 
     return browser
   }
