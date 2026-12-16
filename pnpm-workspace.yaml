@@ -12,7 +12,7 @@ catalog:
   '@astrojs/markdown-remark': 7.4.0
   '@astrojs/starlight': 0.43.3
   '@jridgewell/trace-mapping': ^0.3.31
-  '@reduxjs/toolkit': 2.16.0
+  '@reduxjs/toolkit': https://pkg.pr.new/@reduxjs/toolkit@bcd7489
   '@types/node': 24.19.2
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0

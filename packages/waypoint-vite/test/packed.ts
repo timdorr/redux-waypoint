@@ -58,7 +58,6 @@ try {
   // Install the same application dependencies as the workspace, but let pnpm resolve the artifacts' own dependencies
   // and peers. A manually linked node_modules would hide nested copies of React, Redux Toolkit or Waypoint.
   for (const name of [
-    '@reduxjs/toolkit',
     '@types/node',
     '@types/react',
     '@types/react-dom',
@@ -72,6 +71,9 @@ try {
     const installed = JSON.parse(await readFile(join(viteWorkspace, 'node_modules', name, 'package.json'), 'utf8'))
     dependencies[name] = installed.version
   }
+
+  // The PR build reports the same package version as stable RTK, which lacks the hydration utilities.
+  dependencies['@reduxjs/toolkit'] = 'https://pkg.pr.new/@reduxjs/toolkit@bcd7489'
 
   const reader = new URL('../../../examples/rsc/', import.meta.url)
   const typescript = JSON.parse(await readFile(new URL('node_modules/typescript/package.json', reader), 'utf8'))
