@@ -114,7 +114,7 @@ async function navigationResponse(options: NavigationResponseOptions): Promise<R
     root: components ? components.root(root) : root,
     ...(components && shownFrames.length > 0 && { shown: shownContent(components, document, shownFrames) }),
     route: state.waypoint,
-    changes: checkpoint ? { slices: {} } : stateChanges(document.initialState, state),
+    changes: checkpoint ? { slices: {} } : stateChanges(document.initialState, store),
   }
 
   if (!checkpoint) updates.follow()
@@ -132,7 +132,7 @@ async function navigationResponse(options: NavigationResponseOptions): Promise<R
 
     const state = store.getState()
     updates.follow()
-    checkpoint.resolve({ state: withoutQuerySlices(state), changes: stateChanges(document.initialState, state) })
+    checkpoint.resolve({ state: withoutQuerySlices(state), changes: stateChanges(document.initialState, store) })
   }
 
   // The client modules this response has sent, by the id that Flight gives each one.

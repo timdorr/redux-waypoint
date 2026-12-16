@@ -11,8 +11,7 @@ import {
   isQuerySlice,
   retainDeliveredQueries,
   startResponseOrder,
-  upsertDeliveredQueries,
-  writeRejectedQueries,
+  hydrateDeliveredQueries,
 } from './query-cache'
 
 export type { DocumentState, DocumentStore } from '../store'
@@ -41,9 +40,9 @@ function changedSlices(previous: Slices, state: Slices): Slices {
   )
 }
 
-export function stateChanges(previous: Slices, state: Slices): StateChanges {
-  const slices = changedSlices(previous, state)
-  const queries = changedQueries(previous, state)
+export function stateChanges(previous: Slices, store: DocumentStore): StateChanges {
+  const slices = changedSlices(previous, store.getState())
+  const queries = changedQueries(previous, store)
 
   return queries ? { slices, queries } : { slices }
 }
@@ -85,7 +84,7 @@ export const updateDelivery = createAction('@@waypoint/delivery/restore', (id: s
 export const finishDelivery = createAction<string>('@@waypoint/delivery/finish')
 
 /**
- * Record the failed cache entries that a component response delivered. A component response adds to the page that is
+ * Flush the batched cache updates from a component response. A component response adds to the page that is
  * shown, so it starts no delivery and leaves every other slice alone.
  */
 export const deliverComponentQueries = createAction<QueryChanges>('@@waypoint/delivery/component-queries')
@@ -187,7 +186,7 @@ function reconcilePageSlices<State extends DocumentState & Slices>(
     return recordLocalEdits(state, reduce(state, action))
   }
 
-  return writeRejectedQueries(applyDeliveredSlices(next, changes.slices), changes.queries)
+  return applyDeliveredSlices(next, changes.slices)
 }
 
 /**
@@ -198,7 +197,7 @@ export function withDocumentHydration<State extends DocumentState & Slices>(redu
   return (state, action) => {
     if (!state) return reduce(state, action)
 
-    if (deliverComponentQueries.match(action)) return writeRejectedQueries(state, action.payload)
+    if (deliverComponentQueries.match(action)) return state
 
     if (finishDelivery.match(action)) {
       if (state.waypoint.delivery?.id !== deliveryIdOf(action)) return state
@@ -226,7 +225,7 @@ function withoutNewerQueries(store: DocumentStore, update: ReturnType<typeof upd
 }
 
 /**
- * Apply a delivery in the browser. RTK Query results go through their APIs first. RTK auto-batches those upserts, so
+ * Apply a delivery in the browser. RTK Query results go through their APIs first. RTK auto-batches those updates, so
  * the unbatched Waypoint action that follows sends the delivery's only immediate store notification. Once the store
  * accepts the delivery, its entries stay subscribed while their page is shown. RTK Query copies those subscriptions
  * into the store later, on its own timer.
@@ -238,7 +237,7 @@ function withoutNewerQueries(store: DocumentStore, update: ReturnType<typeof upd
 export function deliverChanges(store: DocumentStore, delivered: DeliveryAction) {
   const action = updateDelivery.match(delivered) ? withoutNewerQueries(store, delivered) : delivered
   const { queries } = updateDelivery.match(action) ? action.payload : action.payload.changes
-  if (queries && isCurrentDelivery(store.getState(), action)) upsertDeliveredQueries(store, queries)
+  if (queries && isCurrentDelivery(store.getState(), action)) hydrateDeliveredQueries(store, queries)
 
   store.dispatch(action)
 
@@ -261,7 +260,7 @@ export function deliverQueries(store: DocumentStore, queries: QueryChanges | und
   const claimed = claimDeliveredQueries(store, queries, response)
   if (!claimed) return
 
-  upsertDeliveredQueries(store, claimed)
+  hydrateDeliveredQueries(store, claimed)
   store.dispatch(deliverComponentQueries(claimed))
   retainDeliveredQueries(store, claimed, false)
 }

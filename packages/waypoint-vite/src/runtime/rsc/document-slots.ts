@@ -4,6 +4,7 @@ import type { Deferred } from '../shared/deferred'
 import type {
   DocumentContent,
   DocumentSlot,
+  DocumentSnapshot,
   DocumentState,
   DocumentStore,
   RenderComponent,
@@ -32,7 +33,8 @@ type RouteSlots = Partial<Record<Slot, SlotState>>
  * Hydration replays their Flight promises and never calls back into this object.
  */
 export class DocumentSlots implements ServerSlots {
-  private readonly initialState = deferred<DocumentState>()
+  private readonly initialState = deferred<DocumentSnapshot>()
+  private captured = false
   private finished = false
 
   /** The key is the route's index in this request's matched chain. */
@@ -54,12 +56,7 @@ export class DocumentSlots implements ServerSlots {
   }
 
   content(root: ReactNode): DocumentContent {
-    const snapshot = this.initialState.promise.then((state) => {
-      const { slices, queries } = stateChanges(this.beforeLoaders, state)
-      const waypoint = { ...state.waypoint, serverSlices: Object.keys(slices) }
-
-      return { state: { ...withoutQuerySlices(state), waypoint }, ...(queries && { queries }) }
-    })
+    const snapshot = this.initialState.promise
     return this.components ? { root, snapshot, components: this.components.stream } : { root, snapshot }
   }
 
@@ -135,7 +132,13 @@ export class DocumentSlots implements ServerSlots {
    */
   private captureState() {
     const state = this.store.getState()
-    this.initialState.resolve(state)
+    // dehydrate reads the live store. Capture the entries now, before another dispatch can reach the next frame.
+    if (!this.captured) {
+      this.captured = true
+      const { slices, queries } = stateChanges(this.beforeLoaders, this.store)
+      const waypoint = { ...state.waypoint, serverSlices: Object.keys(slices) }
+      this.initialState.resolve({ state: { ...withoutQuerySlices(state), waypoint }, ...(queries && { queries }) })
+    }
     this.updates.capture(state)
 
     if (this.components) this.updates.follow()
