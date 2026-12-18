@@ -239,7 +239,7 @@ test.each(Object.entries(responseEndings))('resets RTK Query in the request stor
     expect(vi.getTimerCount()).toBe(0)
 
     // If the renderer samples the store after the reset, the reset gives it nothing to deliver.
-    expect(stateChanges(running, store.getState())).toEqual({ slices: {} })
+    expect(stateChanges(running, store)).toEqual({ slices: {} })
   } finally {
     vi.useRealTimers()
   }

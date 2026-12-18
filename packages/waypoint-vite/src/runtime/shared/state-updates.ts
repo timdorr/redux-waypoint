@@ -40,7 +40,7 @@ export class StateUpdates {
     this.previous = state
     if (!previous || previous === state) return
 
-    let changes = stateChanges(previous, state)
+    let changes = stateChanges(previous, this.store)
     if (this.dropSlices) {
       const dropped = Object.keys(changes.slices)
       if (dropped.length) this.dropSlices(dropped)

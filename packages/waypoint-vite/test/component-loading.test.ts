@@ -48,7 +48,7 @@ const selectBetaMembers = projectsApi.endpoints.getMembers.select('beta')
 function membersFrame(members: Record<string, string[]>): StateChanges {
   const entries = Object.entries(members).map(([project, data]) => [
     `getMembers("${project}")`,
-    { status: 'fulfilled', endpointName: 'getMembers', arg: project, data } as const,
+    { status: 'fulfilled', endpointName: 'getMembers', originalArgs: project, data } as const,
   ])
   return { slices: {}, queries: { projectsApi: Object.fromEntries(entries) } }
 }

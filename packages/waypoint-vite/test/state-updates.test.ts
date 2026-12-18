@@ -56,7 +56,14 @@ const createQueryStore = defineStore({
 
 const selectAlphaTasks = projectsApi.endpoints.getOpenTasks.select('alpha')
 const alphaTasks = {
-  'getOpenTasks("alpha")': { status: 'fulfilled', endpointName: 'getOpenTasks', arg: 'alpha', data: 3 },
+  'getOpenTasks("alpha")': {
+    status: 'fulfilled',
+    endpointName: 'getOpenTasks',
+    originalArgs: 'alpha',
+    data: 3,
+    startedTimeStamp: expect.any(Number),
+    fulfilledTimeStamp: expect.any(Number),
+  },
 }
 
 /** The browser delivers each update frame through RTK Query's APIs before Waypoint's own action. */
@@ -112,13 +119,13 @@ test('the refresh update stream starts after the discovery snapshot', async () =
 
   store.dispatch(visits.actions.increment())
   store.dispatch(visits.actions.increment())
-  const snapshot = store.getState()
+  const changes = stateChanges(beforeLoaders, store)
   updates.follow()
 
   store.dispatch(visits.actions.increment())
   updates.close()
 
-  expect(stateChanges(beforeLoaders, snapshot)).toEqual({ slices: { visits: 2 } })
+  expect(changes).toEqual({ slices: { visits: 2 } })
   const reader = updates.stream.getReader()
   expect(await reader.read()).toEqual({ value: { slices: { visits: 3 } }, done: false })
   expect((await reader.read()).done).toBe(true)
@@ -197,6 +204,26 @@ test('the document snapshot sends RTK Query entries apart from the state that in
   const { state, queries } = await snapshot
   expect(state).toStrictEqual({ visits: 1, draft: '', waypoint: { ...route, serverSlices: ['visits'] } })
   expect(queries).toStrictEqual({ projectsApi: alphaTasks })
+})
+
+test('a query patch after the document snapshot belongs only to the next frame', async () => {
+  const server = createQueryStore(route)
+  const updates = new StateUpdates(server)
+  const slots = new DocumentSlots(server, server.getState(), updates)
+  const { snapshot } = slots.content(null)
+
+  await server.dispatch(projectsApi.endpoints.getOpenTasks.initiate('alpha'))
+  slots.finish()
+  // Patch synchronously, before the promise that carries the initial state has a chance to run callbacks.
+  server.dispatch(projectsApi.util.updateQueryData('getOpenTasks', 'alpha', () => 8))
+  updates.close()
+
+  expect((await snapshot).queries).toStrictEqual({ projectsApi: alphaTasks })
+  const reader = updates.stream.getReader()
+  expect((await reader.read()).value).toMatchObject({
+    queries: { projectsApi: { 'getOpenTasks("alpha")': { data: 8 } } },
+  })
+  expect((await reader.read()).done).toBe(true)
 })
 
 test('a browser reader applies RTK Query results from update frames through the API', async () => {
@@ -361,7 +388,7 @@ test('navigation commits only destination loader changes and retires late docume
 
     server.dispatch(visits.actions.increment())
 
-    const changes = stateChanges(beforeLoaders, server.getState())
+    const changes = stateChanges(beforeLoaders, server)
     expect(changes).toStrictEqual({ slices: { visits: 1 } })
 
     const subscriber = vi.fn(() => browser.getState())
@@ -829,7 +856,7 @@ test('a document without component modules sends changes after its last slot whe
 
 /** An update frame from a component response: one settled RTK Query entry and no whole slices. */
 function alphaTasksFrame(data: number): StateChanges {
-  const entry = { status: 'fulfilled', endpointName: 'getOpenTasks', arg: 'alpha', data } as const
+  const entry = { status: 'fulfilled', endpointName: 'getOpenTasks', originalArgs: 'alpha', data } as const
   return { slices: {}, queries: { projectsApi: { 'getOpenTasks("alpha")': entry } } }
 }
 

@@ -452,7 +452,7 @@ test('a document snapshot sends settled RTK Query entries apart from the state t
     waypoint: { pathname: '/summary/alpha', pattern: '/summary/:id', serverSlices: ['visits'] },
   })
   expect(Object.keys(queries.projectsApi)).toEqual(settledSummaries)
-  expect(queries.projectsApi['getSummary("missing")']).toMatchObject({ status: 'rejected', arg: 'missing' })
+  expect(queries.projectsApi['getSummary("missing")']).toMatchObject({ status: 'rejected', originalArgs: 'missing' })
 
   // The view's own hydration snapshot is the request store's state, so RTK Query hooks render from its whole API slice.
   expect(flight).toContain('"status":"pending","endpointName":"getSummary"')
@@ -471,15 +471,16 @@ test('navigation changes send settled RTK Query entries, never the API slice', a
         'getSummary("alpha")': {
           status: 'fulfilled',
           endpointName: 'getSummary',
-          arg: 'alpha',
+          originalArgs: 'alpha',
           data: { id: 'alpha', openTasks: 3 },
+          startedTimeStamp: expect.any(Number),
+          fulfilledTimeStamp: expect.any(Number),
         },
         'getSummary("missing")': {
           status: 'rejected',
           endpointName: 'getSummary',
-          arg: 'missing',
+          originalArgs: 'missing',
           error: { status: 404 },
-          requestId: expect.any(String),
           startedTimeStamp: expect.any(Number),
         },
       },
@@ -532,8 +533,10 @@ test('a component request answers with the component and the RTK Query entry its
           'getSummary("beta")': {
             status: 'fulfilled',
             endpointName: 'getSummary',
-            arg: 'beta',
+            originalArgs: 'beta',
             data: { id: 'beta', openTasks: 3 },
+            startedTimeStamp: expect.any(Number),
+            fulfilledTimeStamp: expect.any(Number),
           },
         },
       },

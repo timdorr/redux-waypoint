@@ -415,7 +415,7 @@ test('SSR and hydration begin with identical application slices, and only the br
   const route = { pathname: '/', pattern: '/', serverSlices: ['visits'] }
   const queries: QueryChanges = {
     projectsApi: {
-      'getOpenTasks("alpha")': { status: 'fulfilled', endpointName: 'getOpenTasks', arg: 'alpha', data: 3 },
+      'getOpenTasks("alpha")': { status: 'fulfilled', endpointName: 'getOpenTasks', originalArgs: 'alpha', data: 3 },
     },
   }
   const snapshot = Promise.resolve({ state: { waypoint: route, visits: 2 }, queries })
